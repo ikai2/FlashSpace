@@ -8,32 +8,20 @@
 
 import AppKit
 import Combine
+import os
 
 final class SwipeManager {
-    typealias TouchId = ObjectIdentifier
-
-    enum Constants {
-        static let minFingerCount = 3
-        static let maxFingerCount = 4
-    }
-
-    enum GestureState {
-        case idle
-        case inProgress
-        case ended
-    }
-
     static let shared = SwipeManager()
 
     private var swipeThreshold: Double { gesturesSettings.swipeThreshold }
 
     private var eventTap: CFMachPort?
-    private var xTouchDistance: [TouchId: CGFloat] = [:]
-    private var yTouchDistance: [TouchId: CGFloat] = [:]
-    private var prevTouchPositions: [TouchId: NSPoint] = [:]
-    private var lastTouchDate = Date.distantPast
-    private var state: GestureState = .ended
+    private var recognizer = SwipeRecognizer()
     private var systemWakeUpObserver: AnyCancellable?
+
+    // Logger.log is silent in release builds. To see why a swipe did nothing:
+    // log show --last 5m --predicate 'category == "swipe"'
+    private let swipeLog = os.Logger(subsystem: "pl.wojciechkulik.FlashSpace", category: "swipe")
 
     private lazy var gesturesSettings = AppDependencies.shared.gesturesSettings
     private lazy var workspaceSettings = AppDependencies.shared.workspaceSettings
@@ -118,112 +106,43 @@ final class SwipeManager {
     }
 
     private func handleGesture(_ nsEvent: NSEvent) {
+        guard gesturesSettings.isHorizontalSwipeSet || gesturesSettings.isVerticalSwipeSet else { return }
+
         let touches = nsEvent.allTouches()
-            .filter { !$0.isResting && $0.phase != .stationary }
-
-        if touches.count == 0 || Date().timeIntervalSince(lastTouchDate) > 0.8 {
-            state = .idle
-        }
-
-        guard touches.count >= Constants.minFingerCount,
-              gesturesSettings.isHorizontalSwipeSet || gesturesSettings.isVerticalSwipeSet
-        else { return }
-
-        if state == .idle {
-            state = .inProgress
-            xTouchDistance = [:]
-            yTouchDistance = [:]
-            prevTouchPositions = [:]
-        }
-        if state == .inProgress {
-            lastTouchDate = Date()
-            handleSwipe(touches: touches)
-        }
-    }
-
-    private func handleSwipe(touches: Set<NSTouch>) {
-        updateSwipeDistance(touches: touches)
-        handleHorizontalSwipe()
-        handleVerticalSwipe()
-    }
-
-    private func handleHorizontalSwipe() {
-        guard state == .inProgress else { return }
-        guard gesturesSettings.isHorizontalSwipeSet else { return }
-
-        let swipes = xTouchDistance.values
-        let allMovedRight = swipes.allSatisfy { $0 > 0 }
-        let allMovedLeft = swipes.allSatisfy { $0 < 0 }
-        let minFingerContribution = swipeThreshold / (CGFloat(swipes.count) + 2.0)
-
-        guard (Constants.minFingerCount...Constants.maxFingerCount).contains(swipes.count),
-              swipes.allSatisfy({ abs($0) > minFingerContribution }),
-              abs(swipes.reduce(0.0, +)) >= swipeThreshold,
-              allMovedLeft || allMovedRight else { return }
-
-        let action = if allMovedRight {
-            swipes.count == 3 ? gesturesSettings.swipeRight3FingerAction : gesturesSettings.swipeRight4FingerAction
-        } else if allMovedLeft {
-            swipes.count == 3 ? gesturesSettings.swipeLeft3FingerAction : gesturesSettings.swipeLeft4FingerAction
-        } else {
-            GestureAction.none
-        }
-
-        state = .ended
-        callAction(action)
-        Logger.log("Horizontal swipe detected")
-    }
-
-    private func handleVerticalSwipe() {
-        guard state == .inProgress else { return }
-        guard gesturesSettings.isVerticalSwipeSet else { return }
-
-        let swipes = yTouchDistance.values
-        let allMovedUp = swipes.allSatisfy { $0 > 0 }
-        let allMovedDown = swipes.allSatisfy { $0 < 0 }
-        let minFingerContribution = swipeThreshold / (CGFloat(swipes.count) + 2.0)
-
-        guard (Constants.minFingerCount...Constants.maxFingerCount).contains(swipes.count),
-              swipes.allSatisfy({ abs($0) > minFingerContribution }),
-              abs(swipes.reduce(0.0, +)) >= swipeThreshold,
-              allMovedUp || allMovedDown else { return }
-
-        let action = if allMovedUp {
-            swipes.count == 3 ? gesturesSettings.swipeUp3FingerAction : gesturesSettings.swipeUp4FingerAction
-        } else if allMovedDown {
-            swipes.count == 3 ? gesturesSettings.swipeDown3FingerAction : gesturesSettings.swipeDown4FingerAction
-        } else {
-            GestureAction.none
-        }
-
-        state = .ended
-        callAction(action)
-        Logger.log("Vertical swipe detected")
-    }
-
-    private func updateSwipeDistance(touches: Set<NSTouch>) {
-        for touch in touches {
-            let (distanceX, distanceY) = touchDistance(touch)
-
-            if abs(distanceX) > abs(distanceY) {
-                xTouchDistance[ObjectIdentifier(touch.identity), default: 0.0] += distanceX
-            } else {
-                yTouchDistance[ObjectIdentifier(touch.identity), default: 0.0] += distanceY
+            .filter { !$0.isResting && $0.phase != .ended && $0.phase != .cancelled }
+            .compactMap { touch in
+                (touch.identity as? NSObject).map {
+                    SwipeRecognizer.Touch(
+                        id: $0,
+                        position: touch.normalizedPosition,
+                        isNew: touch.phase == .began
+                    )
+                }
             }
 
-            prevTouchPositions[ObjectIdentifier(touch.identity)] = touch.normalizedPosition
-        }
+        let swipe = recognizer.process(
+            touches,
+            at: nsEvent.timestamp,
+            threshold: swipeThreshold,
+            hasAction: { action(for: $0) != .none }
+        )
+
+        guard let swipe else { return }
+
+        let workspace = workspaceManager.activeWorkspaceDetails?.name ?? "none"
+        swipeLog.notice("\(swipe.fingers) fingers \(swipe.direction.rawValue, privacy: .public) from workspace: \(workspace, privacy: .public)")
+        callAction(action(for: swipe))
     }
 
-    private func touchDistance(_ touch: NSTouch) -> (CGFloat, CGFloat) {
-        guard let prevPosition = prevTouchPositions[ObjectIdentifier(touch.identity)] else {
-            return (0.0, 0.0)
-        }
+    private func action(for swipe: SwipeRecognizer.Swipe) -> GestureAction {
+        let isThreeFinger = swipe.fingers == 3
 
-        return (
-            touch.normalizedPosition.x - prevPosition.x,
-            touch.normalizedPosition.y - prevPosition.y
-        )
+        return switch swipe.direction {
+        case .left: isThreeFinger ? gesturesSettings.swipeLeft3FingerAction : gesturesSettings.swipeLeft4FingerAction
+        case .right: isThreeFinger ? gesturesSettings.swipeRight3FingerAction : gesturesSettings.swipeRight4FingerAction
+        case .up: isThreeFinger ? gesturesSettings.swipeUp3FingerAction : gesturesSettings.swipeUp4FingerAction
+        case .down: isThreeFinger ? gesturesSettings.swipeDown3FingerAction : gesturesSettings.swipeDown4FingerAction
+        }
     }
 
     // swiftlint:disable:next cyclomatic_complexity
