@@ -21,7 +21,7 @@ final class SwipeManager {
     private var systemWakeUpObserver: AnyCancellable?
 
     // Logger.log is silent in release builds. To see why a swipe did nothing:
-    // log show --last 5m --predicate 'category == "swipe"'
+    // /usr/bin/log show --last 5m --predicate 'category == "swipe"'
     private let swipeLog = os.Logger(subsystem: "pl.wojciechkulik.FlashSpace", category: "swipe")
 
     private lazy var gesturesSettings = AppDependencies.shared.gesturesSettings
