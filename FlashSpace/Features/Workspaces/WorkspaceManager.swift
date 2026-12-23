@@ -263,6 +263,18 @@ final class WorkspaceManager: ObservableObject {
         !workspace.apps.contains(app) && workspaceRepository.workspaces.contains { $0.apps.contains(app) }
     }
 
+    /// Going from a small window of a floating app to its main one (e.g. moving a page from
+    /// Little Ardia) doesn't activate the app again, so the active workspace isn't updated.
+    private func findWorkspaceOfFocusedFloatingApp(in workspaces: [Workspace]) -> Workspace? {
+        // Right after a switch the previous app can still be the frontmost one
+        guard Date().timeIntervalSince(lastWorkspaceActivation) > 0.5,
+              let app = NSWorkspace.shared.frontmostApplication,
+              floatingAppsSettings.floatingApps.containsApp(app),
+              app.isStandardWindowFocused else { return nil }
+
+        return workspaces.first { $0.apps.containsApp(app) }
+    }
+
     /// The active workspace is unknown after a launch (e.g. a restart on wake up) until one of its apps
     /// gets focused, which never happens for floating apps. Apps from other workspaces are hidden,
     /// so the visible one tells which workspace is on the screen.
@@ -601,7 +613,8 @@ extension WorkspaceManager {
             workspacesToLoop = workspacesToLoop.reversed()
         }
 
-        guard let activeWorkspace = activeWorkspace[screen]
+        guard let activeWorkspace = findWorkspaceOfFocusedFloatingApp(in: workspacesToLoop)
+            ?? activeWorkspace[screen]
             ?? findVisibleWorkspace(in: workspacesToLoop)
             ?? workspacesToLoop.first else { return }
 

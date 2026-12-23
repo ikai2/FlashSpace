@@ -68,19 +68,34 @@ final class FocusedWindowTracker {
 
     private func activeApplicationChanged(_ app: NSRunningApplication, force: Bool) {
         let workspaceSettings = settingsRepository.workspaceSettings
-        let pipSettings = settingsRepository.pictureInPictureSettings
         let shouldActivate = workspaceSettings.activeWorkspaceOnFocusChange &&
             (!workspaceSettings.autoAssignAppsToWorkspaces || !workspaceSettings.autoAssignAlreadyAssignedApps)
 
         guard force || shouldActivate, !app.isDesktop else { return }
 
-        let activeWorkspaces = workspaceManager.activeWorkspace.values
-
         // Skip if the workspace was activated recently
         guard Date().timeIntervalSince(workspaceManager.lastWorkspaceActivation) > 0.2 else { return }
 
-        // Skip if the app is floating
-        guard !settingsRepository.floatingAppsSettings.floatingApps.containsApp(app) else { return }
+        guard settingsRepository.floatingAppsSettings.floatingApps.containsApp(app) else {
+            return activateWorkspace(for: app)
+        }
+
+        // Small windows of a floating app can be used in any workspace, but its main window
+        // belongs to the workspace of the app, if there is one. Opening a link focuses the app
+        // before its small window is ready, so wait a moment. The app is never hidden, therefore
+        // its window is already visible at this point.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, app.isActive, app.isStandardWindowFocused,
+                  // Skip if the workspace was switched in the meantime
+                  Date().timeIntervalSince(workspaceManager.lastWorkspaceActivation) > 0.3 else { return }
+
+            activateWorkspace(for: app)
+        }
+    }
+
+    private func activateWorkspace(for app: NSRunningApplication) {
+        let pipSettings = settingsRepository.pictureInPictureSettings
+        let activeWorkspaces = workspaceManager.activeWorkspace.values
 
         workspaceManager.invalidateInactiveWorkspaces()
 

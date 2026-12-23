@@ -48,6 +48,11 @@ extension NSRunningApplication {
         return appElement.getAttribute(.focusedWindow)
     }
 
+    /// False for small windows that are used on top of other apps, e.g. Little Ardia or PiP
+    var isStandardWindowFocused: Bool {
+        focusedWindow?.subrole == NSAccessibility.Subrole.standardWindow.rawValue
+    }
+
     var allWindows: [(window: AXUIElement, frame: CGRect)] {
         guard !isPython else { return [] }
 
