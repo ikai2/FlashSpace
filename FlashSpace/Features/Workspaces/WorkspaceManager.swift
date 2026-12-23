@@ -157,7 +157,8 @@ final class WorkspaceManager: ObservableObject {
             .filter { !hiddenApps.containsApp($0) }
             .filter {
                 workspace.apps.containsApp($0) ||
-                    floatingApps.containsApp($0) && $0.isOnAnyDisplay(displays)
+                    floatingApps.containsApp($0) && $0.isOnAnyDisplay(displays) &&
+                    !isAssignedElsewhere($0.toMacApp, than: workspace)
             }
 
         observeFocusCancellable = nil
@@ -452,6 +453,7 @@ extension WorkspaceManager {
 
         let replacedWorkspaces = findReplacedWorkspaces(activating: workspace, on: displays)
         let extraAppsToHide = replacedWorkspaces.flatMap(\.apps)
+        let previousWorkspaces = displays.compactMap { activeWorkspace[$0] }
 
         workspaceTransitionManager.showTransitionIfNeeded(for: workspace, on: displays)
 
@@ -472,6 +474,24 @@ extension WorkspaceManager {
         // Some apps may not hide properly,
         // so we hide apps in the workspace after a short delay
         hideAgainSubject.send(.init(workspace: workspace, extraAppsToHide: extraAppsToHide))
+
+        startAutomaticPip(afterLeaving: previousWorkspaces)
+    }
+
+    private func startAutomaticPip(afterLeaving workspaces: [Workspace]) {
+        let floatingApps = NSWorkspace.shared.runningRegularApps.filter { app in
+            floatingAppsSettings.floatingApps.containsApp(app) && workspaces.contains { $0.apps.containsApp(app) }
+        }
+
+        for app in floatingApps {
+            // Wait until the app is covered by the new workspace
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self, !app.isActive,
+                      !activeWorkspace.values.contains(where: { $0.apps.containsApp(app) }) else { return }
+
+                pictureInPictureManager.startAutomaticPip(app: app)
+            }
+        }
     }
 
     private func runIntegrationAfterActivation(for workspace: Workspace) {
