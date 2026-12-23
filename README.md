@@ -1,3 +1,17 @@
+> [!NOTE]
+> **This is a fork of [wojciech-kulik/FlashSpace](https://github.com/wojciech-kulik/FlashSpace)** with these changes:
+>
+> - **Swipes:** 4-finger swipes work when a finger lags behind or a thumb rests on the trackpad, and keep working after sleep.
+> - **Floating apps with their own workspace:** they no longer cover other workspaces. Their main window switches to its workspace, small windows (e.g. Little Ardia) stay in the current one.
+> - **Ardia:** a playing video moves to Picture in Picture when you leave its workspace, see [Scripts/ardia-pip.py](Scripts/ardia-pip.py).
+> - The built-in updater is off, because it would install the original app over this one.
+>
+> Install or update (Apple silicon, needs [`gh`](https://cli.github.com)), then allow FlashSpace in System Settings > Privacy & Security > Accessibility:
+
+```sh
+gh release download -R ikai2/FlashSpace -p FlashSpace.zip -D /tmp --clobber && { osascript -e 'quit app "FlashSpace"'; sleep 1; rm -rf /Applications/FlashSpace.app; ditto -x -k /tmp/FlashSpace.zip /Applications && open -a FlashSpace; }
+```
+
 [![Homebrew](https://img.shields.io/homebrew/cask/v/flashspace?color=FBB03F&logo=homebrew&label=homebrew)](https://formulae.brew.sh/cask/flashspace)
 [![GitHub Release](https://img.shields.io/github/v/release/wojciech-kulik/FlashSpace?logo=github)](https://github.com/wojciech-kulik/FlashSpace/releases)
 [![min macOS](https://img.shields.io/badge/macOS-14.0+-silver?logo=apple)](#)
