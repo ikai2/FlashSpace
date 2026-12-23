@@ -188,7 +188,8 @@ final class WorkspaceManager: ObservableObject {
             toFocus?.activate()
             centerCursorIfNeeded(in: toFocus?.frame)
         } else {
-            for app in appsToShow {
+            // Raising a floating app that is already visible would cover the workspace
+            for app in appsToShow where workspace.apps.containsApp(app) || app.isHidden || app.isMinimized {
                 Logger.log("SHOW: \(app.localizedName ?? "")")
                 app.raise()
             }
@@ -231,7 +232,8 @@ final class WorkspaceManager: ObservableObject {
         if workspace.appToFocus == nil {
             let displays = workspace.displays
             if let floatingEntry = displayManager.lastFocusedDisplay(where: {
-                   let isFloating = floatingAppsSettings.floatingApps.contains($0.app)
+                   let isFloating = floatingAppsSettings.floatingApps.contains($0.app) &&
+                       !isAssignedElsewhere($0.app, than: workspace)
                    let isUnassigned = workspaceSettings.keepUnassignedAppsOnSwitch &&
                        !workspaceRepository.workspaces.flatMap(\.apps).contains($0.app)
                    return (isFloating || isUnassigned) && displays.contains($0.display)
@@ -253,6 +255,23 @@ final class WorkspaceManager: ObservableObject {
         let fallbackToFinder = NSWorkspace.shared.runningApplications.first(where: \.isFinder)
 
         return appToFocus ?? fallbackToLastApp ?? fallbackToFinder
+    }
+
+    /// A floating app can also have its own workspace. Keeping it focused after leaving
+    /// that workspace would put it on top of the new one, as if nothing was switched.
+    private func isAssignedElsewhere(_ app: MacApp, than workspace: Workspace) -> Bool {
+        !workspace.apps.contains(app) && workspaceRepository.workspaces.contains { $0.apps.contains(app) }
+    }
+
+    /// The active workspace is unknown after a launch (e.g. a restart on wake up) until one of its apps
+    /// gets focused, which never happens for floating apps. Apps from other workspaces are hidden,
+    /// so the visible one tells which workspace is on the screen.
+    private func findVisibleWorkspace(in workspaces: [Workspace]) -> Workspace? {
+        let visibleApps = NSWorkspace.shared.runningRegularApps.filter { !$0.isHidden }.map(\.toMacApp)
+        let floatingApps = floatingAppsSettings.floatingApps
+
+        return workspaces.first { $0.apps.contains { visibleApps.contains($0) && !floatingApps.contains($0) } }
+            ?? workspaces.first { $0.apps.contains { visibleApps.contains($0) } }
     }
 
     private func centerCursorIfNeeded(in frame: CGRect?) {
@@ -582,7 +601,9 @@ extension WorkspaceManager {
             workspacesToLoop = workspacesToLoop.reversed()
         }
 
-        guard let activeWorkspace = activeWorkspace[screen] ?? workspacesToLoop.first else { return }
+        guard let activeWorkspace = activeWorkspace[screen]
+            ?? findVisibleWorkspace(in: workspacesToLoop)
+            ?? workspacesToLoop.first else { return }
 
         let nextWorkspaces = workspacesToLoop
             .drop(while: { $0.id != activeWorkspace.id })
