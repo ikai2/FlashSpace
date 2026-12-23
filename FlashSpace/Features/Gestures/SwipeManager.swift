@@ -17,6 +17,7 @@ final class SwipeManager {
 
     private var eventTap: CFMachPort?
     private var recognizer = SwipeRecognizer()
+    private var lastDeviceCheck = Date.distantPast
     private var systemWakeUpObserver: AnyCancellable?
 
     // Logger.log is silent in release builds. To see why a swipe did nothing:
@@ -108,7 +109,10 @@ final class SwipeManager {
     private func handleGesture(_ nsEvent: NSEvent) {
         guard gesturesSettings.isHorizontalSwipeSet || gesturesSettings.isVerticalSwipeSet else { return }
 
-        let touches = nsEvent.allTouches()
+        let allTouches = nsEvent.allTouches()
+        if allTouches.isEmpty { restoreTouchDevicesIfNeeded() }
+
+        let touches = allTouches
             .filter { !$0.isResting && $0.phase != .ended && $0.phase != .cancelled }
             .compactMap { touch in
                 (touch.identity as? NSObject).map {
@@ -132,6 +136,14 @@ final class SwipeManager {
         let workspace = workspaceManager.activeWorkspaceDetails?.name ?? "none"
         swipeLog.notice("\(swipe.fingers) fingers \(swipe.direction.rawValue, privacy: .public) from workspace: \(workspace, privacy: .public)")
         callAction(action(for: swipe))
+    }
+
+    private func restoreTouchDevicesIfNeeded() {
+        guard Date().timeIntervalSince(lastDeviceCheck) > 1 else { return }
+
+        lastDeviceCheck = Date()
+        let restored = TouchDeviceRecovery.restoreForgottenDevices()
+        if restored.isNotEmpty { swipeLog.notice("Restored \(restored.count) forgotten trackpad(s)") }
     }
 
     private func action(for swipe: SwipeRecognizer.Swipe) -> GestureAction {
