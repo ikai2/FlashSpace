@@ -43,6 +43,9 @@ def run(*args):
 
 
 def main(workspace):
+    if not run("/usr/bin/pgrep", "-x", "Ardia"):
+        return print("Ardia is not running")
+
     script = CLOSE if workspace == BROWSER_WORKSPACE else OPEN
 
     # Don't bother Ardia when no video is playing
