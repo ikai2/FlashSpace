@@ -71,24 +71,6 @@ final class PictureInPictureManager {
         return hideWindowsInCorner(app: app, onlyNonPipWindows: true)
     }
 
-    /// Browsers start automatic PiP when their window is gone, being covered is not enough.
-    /// Floating apps are never hidden, so hide the app for a moment. If a video is playing, the browser
-    /// opens PiP and shows its window again, behind the active app.
-    func startAutomaticPip(app: NSRunningApplication) {
-        guard settings.enablePictureInPictureSupport,
-              app.supportsPictureInPicture, !app.isHidden,
-              // Skip if PiP is already active or a small window is in use, e.g. Little Ardia
-              app.allWindows.allSatisfy({ $0.window.subrole == NSAccessibility.Subrole.standardWindow.rawValue })
-        else { return }
-
-        app.hide()
-
-        // ponytail: fixed delay, Ardia opens PiP after 0.4 s. Observe its windows if a browser needs longer.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            if app.isHidden { app.unhide() }
-        }
-    }
-
     func hideCornerHiddenAppIfNeeded(app: NSRunningApplication) -> Bool {
         guard app.shouldBeHiddenInCorner else { return false }
 
