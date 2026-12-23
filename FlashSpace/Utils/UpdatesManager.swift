@@ -17,7 +17,8 @@ final class UpdatesManager {
     }
 
     private let updaterController = SPUStandardUpdaterController(
-        startingUpdater: true,
+        // Fork: the feed and its key are upstream's, so an update would replace this build
+        startingUpdater: false,
         updaterDelegate: nil,
         userDriverDelegate: nil
     )
