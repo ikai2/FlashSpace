@@ -53,6 +53,10 @@ final class SwipeManager {
         )
 
         guard let eventTap else {
+            // The Accessibility permission is missing, try again until it is granted
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+                if gesturesSettings.enableSwipeGestures { start() }
+            }
             return Logger.log("SwipeManager couldn't create event tap")
         }
 
