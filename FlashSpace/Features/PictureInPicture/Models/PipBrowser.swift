@@ -19,12 +19,13 @@ enum PipBrowser: String, CaseIterable {
     case dia = "company.thebrowser.dia"
     case comet = "ai.perplexity.comet"
     case edge = "com.microsoft.edgemac"
+    case ardia = "com.ardia.browser"
 
     var bundleId: String { rawValue }
 
     var titles: [String] {
         switch self {
-        case .chrome, .vivaldi, .brave, .opera, .comet, .edge:
+        case .chrome, .vivaldi, .brave, .opera, .comet, .edge, .ardia:
             // Chromium-based browsers ship two variants of the PiP window title:
             // "Picture in Picture" (macOS video-element PiP) and
             // "Picture-in-picture" (document PiP, some sites/older builds).
