@@ -37,6 +37,7 @@ final class WorkspaceManager: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var observeFocusCancellable: AnyCancellable?
     private var appsHiddenManually: [WorkspaceID: [MacApp]] = [:]
+    private var lastDeactivation: (app: NSRunningApplication, date: Date)?
     private let hideAgainSubject = PassthroughSubject<HideAppsRequest, Never>()
 
     private lazy var focusedWindowTracker = AppDependencies.shared.focusedWindowTracker
@@ -103,6 +104,51 @@ final class WorkspaceManager: ObservableObject {
             .store(in: &cancellables)
 
         observeFocus()
+        observeHiding()
+    }
+
+    private func observeHiding() {
+        let notifications = NSWorkspace.shared.notificationCenter
+
+        notifications.publisher(for: NSWorkspace.didDeactivateApplicationNotification)
+            .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
+            .sink { [weak self] in self?.lastDeactivation = ($0, Date()) }
+            .store(in: &cancellables)
+
+        // These two come in any order, it's over once both are true: the app is hidden
+        // and the system has focused another one.
+        notifications.publisher(for: NSWorkspace.didHideApplicationNotification)
+            .merge(with: notifications.publisher(for: NSWorkspace.didActivateApplicationNotification))
+            .sink { [weak self] _ in self?.goBackIfWorkspaceWasHidden() }
+            .store(in: &cancellables)
+    }
+
+    /// Hiding the last app of the active workspace leaves nothing in it, so the system brings up
+    /// an app from somewhere else (often Finder). Go back to the previous workspace instead.
+    private func goBackIfWorkspaceWasHidden() {
+        guard !workspaceSettings.isPaused,
+              // Only the app that was in front, not the ones hidden with "Hide Others"
+              let (app, date) = lastDeactivation, Date().timeIntervalSince(date) < 0.5, app.isHidden,
+              let (display, workspace) = activeWorkspace.first(where: { $0.value.apps.containsApp(app) })
+        else { return }
+
+        let runningApps = NSWorkspace.shared.runningRegularApps
+        guard !runningApps.contains(where: { !$0.isHidden && workspace.apps.containsApp($0) }) else { return }
+
+        lastDeactivation = nil
+
+        // Without a workspace to go back to (e.g. after a restart on wake up), show the app again
+        let recentWorkspace = mostRecentWorkspace[display]
+            .flatMap { recent in runningApps.contains { recent.apps.containsApp($0) } ? recent : nil }
+        Logger.log("HIDDEN: \(app.localizedName ?? ""), going back to: \(recentWorkspace?.name ?? "-")")
+        // The app focused by the system isn't the user's choice, so don't keep it focused
+        displayManager.trackDisplayFocus(on: display, for: app)
+        activateWorkspace(recentWorkspace ?? workspace, setFocus: true)
+
+        // Floating apps are covered instead of hidden. This puts it right behind the focused app.
+        if floatingAppsSettings.floatingApps.containsApp(app) {
+            app.unhide()
+        }
     }
 
     private func observeFocus() {
