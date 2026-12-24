@@ -24,6 +24,7 @@ final class WorkspaceManager: ObservableObject {
     private struct HideAppsRequest {
         let workspace: Workspace
         let extraAppsToHide: [MacApp]
+        let isFollowingFocus: Bool
     }
 
     @Published private(set) var activeWorkspaceDetails: ActiveWorkspace?
@@ -74,7 +75,10 @@ final class WorkspaceManager: ObservableObject {
         hideAgainSubject
             .debounce(for: 0.2, scheduler: RunLoop.main)
             .sink { [weak self] in
-                guard let self, !focusedWindowTracker.followAppFocusedDuringSwitch() else { return }
+                // Not after a swipe or a shortcut: the system can move focus by itself then,
+                // e.g. its own swipe also runs when there is a full-screen window.
+                guard let self, !($0.isFollowingFocus && focusedWindowTracker.followAppFocusedDuringSwitch())
+                else { return }
                 hideApps(in: $0.workspace, alsoHide: $0.extraAppsToHide)
             }
             .store(in: &cancellables)
@@ -521,7 +525,11 @@ extension WorkspaceManager {
 
         // Some apps may not hide properly,
         // so we hide apps in the workspace after a short delay
-        hideAgainSubject.send(.init(workspace: workspace, extraAppsToHide: extraAppsToHide))
+        hideAgainSubject.send(.init(
+            workspace: workspace,
+            extraAppsToHide: extraAppsToHide,
+            isFollowingFocus: !setFocus
+        ))
     }
 
     private func runIntegrationAfterActivation(for workspace: Workspace) {
