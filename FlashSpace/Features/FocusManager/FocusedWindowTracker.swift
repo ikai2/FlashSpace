@@ -58,6 +58,28 @@ final class FocusedWindowTracker {
         cancellables.removeAll()
     }
 
+    /// Focus changes right after a switch are ignored, because the switch itself causes some.
+    /// An app that is still in front once the switch is over was picked by the user (e.g. with
+    /// two quick shortcuts of an app switcher), so its workspace is activated instead of hiding it.
+    /// Returns true if that happened.
+    func followAppFocusedDuringSwitch() -> Bool {
+        guard followsFocus, let app = NSWorkspace.shared.frontmostApplication,
+              // Never hidden, so there is nothing to fix
+              !settingsRepository.floatingAppsSettings.floatingApps.containsApp(app),
+              // A hidden browser comes back by itself when automatic Picture in Picture starts
+              !app.supportsPictureInPicture else { return false }
+
+        let lastActivation = workspaceManager.lastWorkspaceActivation
+        activateWorkspace(for: app)
+        return workspaceManager.lastWorkspaceActivation != lastActivation
+    }
+
+    private var followsFocus: Bool {
+        let settings = settingsRepository.workspaceSettings
+        return settings.activeWorkspaceOnFocusChange &&
+            (!settings.autoAssignAppsToWorkspaces || !settings.autoAssignAlreadyAssignedApps)
+    }
+
     private func activateWorkspaceForFocusedApp(force: Bool = false) {
         DispatchQueue.main.async {
             guard let activeApp = NSWorkspace.shared.frontmostApplication else { return }
@@ -67,11 +89,7 @@ final class FocusedWindowTracker {
     }
 
     private func activeApplicationChanged(_ app: NSRunningApplication, force: Bool) {
-        let workspaceSettings = settingsRepository.workspaceSettings
-        let shouldActivate = workspaceSettings.activeWorkspaceOnFocusChange &&
-            (!workspaceSettings.autoAssignAppsToWorkspaces || !workspaceSettings.autoAssignAlreadyAssignedApps)
-
-        guard force || shouldActivate, !app.isDesktop else { return }
+        guard force || followsFocus, !app.isDesktop else { return }
 
         // Skip if the workspace was activated recently
         guard Date().timeIntervalSince(workspaceManager.lastWorkspaceActivation) > 0.2 else { return }
