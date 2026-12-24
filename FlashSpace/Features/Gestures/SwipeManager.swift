@@ -10,6 +10,20 @@ import AppKit
 import Combine
 import os
 
+/// The swipe that switches between Spaces, undocumented. The same values are used by
+/// other open source apps, e.g. noswoosh.
+private enum SystemSwipe {
+    static let eventType: UInt32 = 30
+
+    static func isHorizontal(_ event: CGEvent) -> Bool {
+        value(110, of: event) == 23 && value(123, of: event) == 1
+    }
+
+    private static func value(_ field: UInt32, of event: CGEvent) -> Int64 {
+        CGEventField(rawValue: field).map(event.getIntegerValueField) ?? 0
+    }
+}
+
 final class SwipeManager {
     static let shared = SwipeManager()
 
@@ -40,7 +54,7 @@ final class SwipeManager {
             tap: .cghidEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
-            eventsOfInterest: NSEvent.EventTypeMask.gesture.rawValue,
+            eventsOfInterest: NSEvent.EventTypeMask.gesture.rawValue | 1 << SystemSwipe.eventType,
             callback: { proxy, type, cgEvent, userInfo in
                 SwipeManager.shared.eventHandler(
                     proxy: proxy,
@@ -100,6 +114,12 @@ final class SwipeManager {
         if eventType.rawValue == NSEvent.EventType.gesture.rawValue,
            let nsEvent = NSEvent(cgEvent: cgEvent) {
             handleGesture(nsEvent)
+        } else if eventType.rawValue == SystemSwipe.eventType {
+            // macOS puts a full-screen window in its own Space, and its own swipe goes there
+            // while FlashSpace switches the workspace. Only one of them can win.
+            // ponytail: regardless of the number of fingers, so a 3-finger system swipe
+            // can't be used together with 4-finger actions. Count the touches if it's needed.
+            if gesturesSettings.isHorizontalSwipeSet, SystemSwipe.isHorizontal(cgEvent) { return nil }
         } else if eventType == .tapDisabledByUserInput || eventType == .tapDisabledByTimeout {
             Logger.log("SwipeManager tap disabled \(eventType)")
             if let eventTap {

@@ -2,6 +2,8 @@
 > **This is a fork of [wojciech-kulik/FlashSpace](https://github.com/wojciech-kulik/FlashSpace)** with these changes:
 >
 > - **Swipes:** 4-finger swipes work when a finger lags behind or a thumb rests on the trackpad, and keep working after sleep.
+> - **Full-screen windows:** the system swipe between Spaces no longer runs together with a horizontal swipe set in FlashSpace.
+> - **Hiding:** hiding the last app of a workspace goes back to the previous workspace.
 > - **Floating apps with their own workspace:** they no longer cover other workspaces. Their main window switches to its workspace, small windows (e.g. Little Ardia) stay in the current one.
 > - **Ardia:** a playing video moves to Picture in Picture when you leave its workspace, see [Scripts/ardia-pip.py](Scripts/ardia-pip.py).
 > - The built-in updater is off, because it would install the original app over this one.
