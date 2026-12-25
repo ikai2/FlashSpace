@@ -292,7 +292,9 @@ final class WorkspaceManager: ObservableObject {
                        !workspaceRepository.workspaces.flatMap(\.apps).contains($0.app)
                    return (isFloating || isUnassigned) && displays.contains($0.display)
                }),
-               let runningApp = NSWorkspace.shared.runningApplications.find(floatingEntry.app) {
+               let runningApp = NSWorkspace.shared.runningApplications.find(floatingEntry.app),
+               // Its last window could have been closed in the meantime
+               runningApp.allWindows.isNotEmpty {
                 return runningApp
             }
         }
@@ -613,6 +615,32 @@ extension WorkspaceManager {
             if !pictureInPictureManager.hidePipAppIfNeeded(app: app) {
                 app.hide()
             }
+        }
+    }
+
+    /// Apps without a workspace stay open when it changes, but the workspace covers them.
+    /// Unlike `showUnassignedApps` this doesn't leave the workspace or show hidden apps.
+    func toggleAppsOutsideWorkspaces() {
+        let assignedApps = workspaceRepository.workspaces.flatMap(\.apps)
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        let owners = (windows as? [[String: Any]] ?? [])
+            .filter { $0[kCGWindowLayer as String] as? Int == 0 && $0[kCGWindowAlpha as String] as? Double != 0 }
+            .compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }
+            .compactMap(NSRunningApplication.init(processIdentifier:))
+            // Includes apps without a Dock icon, e.g. clipboard managers
+            .filter { $0.activationPolicy != .prohibited }
+
+        switch WindowLayers.toggle(owners, isOutside: { !assignedApps.containsApp($0) }) {
+        case .showOutside(let apps):
+            Logger.log("SHOW OUTSIDE: \(apps.compactMap(\.localizedName))")
+            apps.forEach { $0.raiseAllWindows() }
+            apps.last?.focus()
+        case .backToWorkspace(let app):
+            Logger.log("BACK TO WORKSPACE: \(app.localizedName ?? "")")
+            app.raise()
+            app.focus()
+        case .nothing:
+            Logger.log("NOTHING OUTSIDE WORKSPACES")
         }
     }
 

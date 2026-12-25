@@ -13,6 +13,7 @@ final class FloatingAppsSettings: ObservableObject {
     @Published var floatTheFocusedApp: AppHotKey?
     @Published var unfloatTheFocusedApp: AppHotKey?
     @Published var toggleTheFocusedAppFloating: AppHotKey?
+    @Published var toggleAppsOutsideWorkspaces: AppHotKey?
 
     private var observer: AnyCancellable?
     private let updateSubject = PassthroughSubject<(), Never>()
@@ -33,7 +34,8 @@ final class FloatingAppsSettings: ObservableObject {
             $floatingApps.settingsPublisher(),
             $floatTheFocusedApp.settingsPublisher(),
             $unfloatTheFocusedApp.settingsPublisher(),
-            $toggleTheFocusedAppFloating.settingsPublisher()
+            $toggleTheFocusedAppFloating.settingsPublisher(),
+            $toggleAppsOutsideWorkspaces.settingsPublisher()
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.updateSubject.send() }
@@ -51,6 +53,7 @@ extension FloatingAppsSettings: SettingsProtocol {
         floatTheFocusedApp = appSettings.floatTheFocusedApp
         unfloatTheFocusedApp = appSettings.unfloatTheFocusedApp
         toggleTheFocusedAppFloating = appSettings.toggleTheFocusedAppFloating
+        toggleAppsOutsideWorkspaces = appSettings.toggleAppsOutsideWorkspaces
         observe()
     }
 
@@ -59,5 +62,6 @@ extension FloatingAppsSettings: SettingsProtocol {
         appSettings.floatTheFocusedApp = floatTheFocusedApp
         appSettings.unfloatTheFocusedApp = unfloatTheFocusedApp
         appSettings.toggleTheFocusedAppFloating = toggleTheFocusedAppFloating
+        appSettings.toggleAppsOutsideWorkspaces = toggleAppsOutsideWorkspaces
     }
 }

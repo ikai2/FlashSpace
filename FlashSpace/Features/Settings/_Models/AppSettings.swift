@@ -95,6 +95,7 @@ struct AppSettings: Codable {
     var floatTheFocusedApp: AppHotKey?
     var unfloatTheFocusedApp: AppHotKey?
     var toggleTheFocusedAppFloating: AppHotKey?
+    var toggleAppsOutsideWorkspaces: AppHotKey?
 
     // Space Control
     var enableSpaceControl: Bool?

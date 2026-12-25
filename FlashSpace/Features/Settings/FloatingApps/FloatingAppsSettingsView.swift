@@ -37,6 +37,10 @@ struct FloatingAppsSettingsView: View {
                 hotkey("Float Focused App", name: .floatFocusedApp, for: $settings.floatTheFocusedApp)
                 hotkey("Unfloat Focused App", name: .unfloatFocusedApp, for: $settings.unfloatTheFocusedApp)
                 hotkey("Toggle Focused App Floating", name: .toggleFocusedAppFloating, for: $settings.toggleTheFocusedAppFloating)
+                hotkey("Toggle Apps Outside Workspaces", name: .toggleAppsOutsideWorkspaces, for: $settings.toggleAppsOutsideWorkspaces)
+                Text("Brings all open windows of apps without a workspace to the front, floating or not. Press again to go back.")
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
             }
         }
         .formStyle(.grouped)

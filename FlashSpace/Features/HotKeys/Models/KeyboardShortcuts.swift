@@ -40,6 +40,7 @@ extension HotKeyName {
     static let floatFocusedApp = Self("floatFocusedApp")
     static let unfloatFocusedApp = Self("unfloatFocusedApp")
     static let toggleFocusedAppFloating = Self("toggleFocusedAppFloating")
+    static let toggleAppsOutsideWorkspaces = Self("toggleAppsOutsideWorkspaces")
 
     static let focusLeftApp = Self("focusLeftApp")
     static let focusRightApp = Self("focusRightApp")

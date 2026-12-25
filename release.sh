@@ -11,8 +11,9 @@ git fetch -q origin && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)
 gh release view "v$v" -R ikai2/FlashSpace >/dev/null 2>&1 && { echo "v$v is already out."; exit 1; }
 
 mkdir -p .build
-for test in SwipeRecognizer TouchDeviceRecovery; do
-    swiftc "FlashSpace/Features/Gestures/$test.swift" "Tests/$test/main.swift" -o ".build/test-$test"
+for test in Gestures/SwipeRecognizer Gestures/TouchDeviceRecovery FloatingApps/WindowLayers; do
+    source="FlashSpace/Features/$test.swift" test="${test##*/}"
+    swiftc "$source" "Tests/$test/main.swift" -o ".build/test-$test"
     ".build/test-$test"
 done
 

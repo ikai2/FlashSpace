@@ -23,7 +23,8 @@ final class FloatingAppsHotKeys {
         let hotKeys = [
             getFloatTheFocusedAppHotKey(),
             getUnfloatTheFocusedAppHotKey(),
-            getToggleTheFocusedAppFloatingHotKey()
+            getToggleTheFocusedAppFloatingHotKey(),
+            getToggleAppsOutsideWorkspacesHotKey()
         ]
 
         return hotKeys.compactMap(\.self)
@@ -65,6 +66,16 @@ final class FloatingAppsHotKeys {
             name: .toggleFocusedAppFloating,
             hotKey: shortcut,
             action: action
+        )
+    }
+
+    private func getToggleAppsOutsideWorkspacesHotKey() -> RecordedHotKey? {
+        guard let shortcut = floatingAppsSettings.toggleAppsOutsideWorkspaces else { return nil }
+
+        return RecordedHotKey(
+            name: .toggleAppsOutsideWorkspaces,
+            hotKey: shortcut,
+            action: { [weak self] in self?.workspaceManager.toggleAppsOutsideWorkspaces() }
         )
     }
 }

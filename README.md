@@ -5,6 +5,7 @@
 > - **Full-screen windows:** the system swipe between Spaces no longer runs together with a horizontal swipe set in FlashSpace.
 > - **Hiding:** hiding the last app of a workspace goes back to the previous workspace.
 > - **Floating apps with their own workspace:** they no longer cover other workspaces. Their main window switches to its workspace, small windows (e.g. Little Ardia) stay in the current one.
+> - **Apps outside workspaces:** one shortcut brings all their open windows to the front, floating or not, and goes back when pressed again. Set it in Settings > Floating Apps.
 > - **Ardia:** a playing video moves to Picture in Picture when you leave its workspace, see [Scripts/ardia-pip.py](Scripts/ardia-pip.py).
 > - The built-in updater is off, because it would install the original app over this one.
 >

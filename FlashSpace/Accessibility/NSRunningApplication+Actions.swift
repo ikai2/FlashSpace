@@ -20,6 +20,23 @@ extension NSRunningApplication {
         AXUIElementPerformAction(mainWindow, NSAccessibility.Action.raise as CFString)
     }
 
+    /// Keeps the order of windows and skips the minimized ones
+    func raiseAllWindows() {
+        if self == .current {
+            NSApp.orderedWindows.reversed().filter { $0.isVisible && $0.level == .normal }.forEach { $0.orderFrontRegardless() }
+        } else {
+            allWindows.reversed().filter { !$0.window.isMinimized }.forEach { $0.window.focus() }
+        }
+    }
+
+    func focus() {
+        if self == .current {
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            activate()
+        }
+    }
+
     /// Position is in window coordinates where (0,0) is top-left corner
     /// and it is relative to the main screen.
     func setPosition(_ position: CGPoint) {
